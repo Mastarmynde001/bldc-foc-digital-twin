@@ -1,0 +1,13 @@
+build/
+cmake-build-*/
+.venv/
+__pycache__/
+.pytest_cache/
+*.so
+*.pyd
+*.egg-info/
+*.tmp
+*.bak
+build-wasm/
+*.o
+*.a

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#10171b" />
+    <title>FOC Digital Twin</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="FOC Digital Twin home">
+          <span class="brand-mark">FOC</span>
+          <span class="brand-copy">
+            <strong>Digital Twin</strong>
+            <small>Permanent magnet motor control</small>
+          </span>
+        </a>
+        <div class="topbar-meta">
+          <span class="rate-tag">100 kHz plant <i></i> 20 kHz current loop</span>
+          <span id="run-status" class="status-chip" role="status">
+            <span class="status-dot"></span> Loading WASM
+          </span>
+        </div>
+      </header>
+
+      <main id="top" class="sim-layout">
+        <aside class="control-panel panel">
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">SIMULATION SETUP</span>
+              <h1>Controls</h1>
+            </div>
+            <span class="live-tag">LIVE</span>
+          </div>
+
+          <section class="control-group" aria-labelledby="loop-heading">
+            <h2 id="loop-heading">Speed loop</h2>
+            <label class="slider-label" for="speed-reference">
+              <span>Speed reference</span>
+              <output id="speed-value" for="speed-reference">700 RPM</output>
+            </label>
+            <input id="speed-reference" type="range" min="0" max="1200" step="10" value="700" />
+          </section>
+
+          <section class="control-group" aria-labelledby="disturbance-heading">
+            <h2 id="disturbance-heading">Disturbance</h2>
+            <label class="slider-label" for="load-torque">
+              <span>Load torque</span>
+              <output id="load-value" for="load-torque">0.00 N·m</output>
+            </label>
+            <input id="load-torque" type="range" min="-1" max="1" step="0.01" value="0" />
+            <button id="inject-pulse" class="secondary-button pulse-button" type="button">
+              <span class="pulse-icon" aria-hidden="true">↗</span>
+              Inject +0.3 N·m pulse
+            </button>
+          </section>
+
+          <section class="control-group gains-group" aria-labelledby="gains-heading">
+            <div class="group-heading-row">
+              <h2 id="gains-heading">PI gains</h2>
+              <span class="unit-hint">parallel form</span>
+            </div>
+            <label class="compact-slider" for="current-kp">
+              <span>Current K<sub>p</sub></span>
+              <output id="current-kp-value" for="current-kp">1.57</output>
+              <input id="current-kp" type="range" min="0" max="4" step="0.01" value="1.57" />
+            </label>
+            <label class="compact-slider" for="current-ki">
+              <span>Current K<sub>i</sub></span>
+              <output id="current-ki-value" for="current-ki">1131</output>
+              <input id="current-ki" type="range" min="0" max="2500" step="10" value="1130" />
+            </label>
+            <label class="compact-slider" for="velocity-kp">
+              <span>Speed K<sub>p</sub></span>
+              <output id="velocity-kp-value" for="velocity-kp">0.01</output>
+              <input id="velocity-kp" type="range" min="0" max="0.5" step="0.001" value="0.01" />
+            </label>
+            <label class="compact-slider" for="velocity-ki">
+              <span>Speed K<sub>i</sub></span>
+              <output id="velocity-ki-value" for="velocity-ki">0.12</output>
+              <input id="velocity-ki" type="range" min="0" max="2" step="0.01" value="0.12" />
+            </label>
+          </section>
+
+          <section class="control-group feedback-group" aria-labelledby="feedback-heading">
+            <div class="group-heading-row">
+              <h2 id="feedback-heading">Position feedback</h2>
+              <span id="feedback-label" class="unit-hint">Encoder</span>
+            </div>
+            <label class="toggle-row" for="feedback-mode">
+              <span class="toggle-copy">
+                <strong>Sensorless SMO</strong>
+                <small>Sliding-mode observer + PLL</small>
+              </span>
+              <span class="switch">
+                <input id="feedback-mode" type="checkbox" />
+                <span class="switch-track"></span>
+              </span>
+            </label>
+          </section>
+
+          <section class="control-group execution-group" aria-labelledby="execution-heading">
+            <div class="group-heading-row">
+              <h2 id="execution-heading">Execution</h2>
+              <label class="speed-select-label" for="sim-speed">Sim speed</label>
+            </div>
+            <select id="sim-speed" aria-label="Simulation speed multiplier">
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+            <div class="button-row">
+              <button id="play-button" class="primary-button" type="button" disabled>
+                <span aria-hidden="true">▶</span> Play
+              </button>
+              <button id="step-button" class="secondary-button icon-button" type="button" disabled>
+                Step <span aria-hidden="true">›</span>
+              </button>
+            </div>
+            <button id="reset-button" class="text-button" type="button" disabled>
+              <span aria-hidden="true">↺</span> Reset simulation
+            </button>
+          </section>
+
+          <div class="control-note">
+            <span class="note-mark">i</span>
+            <p>One step advances a 50 μs control tick with five 10 μs plant updates.</p>
+          </div>
+        </aside>
+
+        <section class="visualization" aria-label="Live simulation telemetry">
+          <section class="rotor-panel panel">
+            <div class="panel-heading-row">
+              <div>
+                <span class="eyebrow">MOTOR STATE</span>
+                <h2>Rotor &amp; current vector</h2>
+              </div>
+              <div class="state-readouts">
+                <div><span>MECHANICAL SPEED</span><strong><span id="current-speed">0</span> <small>RPM</small></strong></div>
+                <div><span>TORQUE</span><strong><span id="current-torque">0.000</span> <small>N·m</small></strong></div>
+                <div><span>SIM TIME</span><strong><span id="sim-time">0.000</span> <small>s</small></strong></div>
+              </div>
+            </div>
+            <div class="rotor-visual">
+              <canvas id="rotor-canvas" width="840" height="280" aria-label="Rotor angle and current vector visualization"></canvas>
+              <div class="rotor-legend">
+                <span><i class="legend-line actual"></i> Rotor θ<sub>e</sub></span>
+                <span><i class="legend-line estimated"></i> SMO θ̂<sub>e</sub></span>
+                <span><i class="legend-line current"></i> Stator current vector</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="scope-section" aria-label="Live oscilloscope plots">
+            <article class="plot-panel panel">
+              <div class="plot-heading">
+                <div><span class="plot-index">01</span><h2>Speed response</h2></div>
+                <span class="plot-unit">RPM</span>
+              </div>
+              <div class="plot-legend">
+                <span><i class="legend-dot speed"></i> Mechanical speed</span>
+                <span><i class="legend-dot reference"></i> Reference</span>
+              </div>
+              <canvas id="speed-plot" width="960" height="190" aria-label="Mechanical speed and reference plot"></canvas>
+            </article>
+
+            <article class="plot-panel panel">
+              <div class="plot-heading">
+                <div><span class="plot-index">02</span><h2>DQ currents &amp; torque</h2></div>
+                <span class="plot-unit">A <span class="unit-divider">/</span> N·m</span>
+              </div>
+              <div class="plot-legend">
+                <span><i class="legend-dot id-color"></i> i<sub>d</sub></span>
+                <span><i class="legend-dot iq-color"></i> i<sub>q</sub></span>
+                <span><i class="legend-dot torque-color"></i> T<sub>e</sub></span>
+              </div>
+              <canvas id="dq-plot" width="960" height="190" aria-label="DQ currents and electromagnetic torque plot"></canvas>
+            </article>
+
+            <article class="plot-panel panel">
+              <div class="plot-heading">
+                <div><span class="plot-index">03</span><h2 id="phase-plot-title">Three-phase currents</h2></div>
+                <label class="plot-mode-control" for="phase-plot-mode">
+                  <span>View</span>
+                  <select id="phase-plot-mode">
+                    <option value="phases" selected>iₐ, iᵦ, i𝒸</option>
+                    <option value="angle">θₑ and θ̂ₑ</option>
+                  </select>
+                </label>
+              </div>
+              <div id="phase-legend" class="plot-legend">
+                <span><i class="legend-dot phase-a"></i> i<sub>a</sub></span>
+                <span><i class="legend-dot phase-b"></i> i<sub>b</sub></span>
+                <span><i class="legend-dot phase-c"></i> i<sub>c</sub></span>
+              </div>
+              <canvas id="phase-plot" width="960" height="190" aria-label="Three-phase stator currents plot"></canvas>
+            </article>
+          </section>
+          <div class="telemetry-footer">
+            <span><i class="footer-dot"></i> Live telemetry</span>
+            <span>i<sub>d</sub> <b id="current-id">0.00</b> A <span>·</span> i<sub>q</sub> <b id="current-iq">0.00</b> A</span>
+            <span>Fixed-step solver <b>50 μs</b></span>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
